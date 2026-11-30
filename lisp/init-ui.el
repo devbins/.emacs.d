@@ -10,7 +10,7 @@
 ;; Package-Requires: ()
 ;; Last-Updated:
 ;;           By:
-;;     Update #: 317
+;;     Update #: 318
 ;; URL:
 ;; Doc URL:
 ;; Keywords:
@@ -116,6 +116,8 @@
 
   (defvar my-ml-file-bg  "#3b4261"
     "文件名段底色.")
+  (defvar my-ml-matches-bg "#4e628c"
+    "匹配/大小段底色（左侧第 2 阶）.")
   (defvar my-ml-mode-bg  "#303850"
     "主模式段底色（右侧第 1 阶）.")
   (defvar my-ml-vcs-bg   "#3e4d6e"
@@ -127,6 +129,19 @@
   (defvar my-ml--evil-inactive-alist nil)
   (defvar my-ml--evil-default-active "")
   (defvar my-ml--evil-default-inactive "")
+  (defvar my-ml--evil-to-matches-active-alist nil)
+  (defvar my-ml--evil-to-matches-default-active "")
+  (defvar my-ml--evil-to-matches-inactive "")
+  (defvar my-ml--evil-to-file-active-alist nil)
+  (defvar my-ml--evil-to-file-default-active "")
+  (defvar my-ml--evil-to-file-inactive "")
+  (defvar my-ml--matches-spc-active " ")
+  (defvar my-ml--matches-spc-inactive " ")
+  (defvar my-ml--matches-left-active "")
+  (defvar my-ml--matches-left-inactive "")
+  (defvar my-ml--matches-right-active "")
+  (defvar my-ml--matches-right-inactive "")
+  (defvar my-ml--matches-shown nil)
   (defvar my-ml--file-spc-active " ")
   (defvar my-ml--file-spc-inactive " ")
   (defvar my-ml--file-left-active "")
@@ -182,10 +197,14 @@
            (inact-bg (my-ml--resolve-bg 'mode-line-inactive))
            (normal-bg (nth 2 (assq 'normal my-ml-evil-specs)))
            (inact-evil-bg  (my-ml--blend normal-bg inact-bg 0.35))
+           (inact-matches-bg (my-ml--blend my-ml-matches-bg inact-bg 0.48))
            (inact-file-bg  (my-ml--blend my-ml-file-bg inact-bg 0.50))
            (inact-mode-bg  (my-ml--blend my-ml-mode-bg inact-bg 0.50))
            (inact-vcs-bg   (my-ml--blend my-ml-vcs-bg inact-bg 0.55))
            (inact-check-bg (my-ml--blend my-ml-check-bg inact-bg 0.60))
+           (matches-fg (if (> (apply #'+ (my-ml--hex-to-rgb my-ml-matches-bg)) 384)
+                           "#1b2229"
+                         "#e0e6f8"))
            (inact-evil-fg (if (> (apply #'+ (my-ml--hex-to-rgb inact-evil-bg)) 384)
                               "#333333"
                             "#b4c2e0"))
@@ -200,26 +219,31 @@
                                     :inherit 'doom-modeline
                                     :weight 'bold :slant 'normal
                                     :foreground fg :background bg)
-                (propertize glyph 'face face))))
-           (inact-evil-arrow (funcall make-arrow 'evil-inact 'left inact-evil-bg inact-file-bg)))
+                (propertize glyph 'face face)))))
       (pcase-dolist (`(,face . ,bg)
-                     `((my-ml-file-pill           . ,my-ml-file-bg)
-                       (my-ml-file-pill-inactive  . ,inact-file-bg)
-                       (my-ml-mode-pill           . ,my-ml-mode-bg)
-                       (my-ml-mode-pill-inactive  . ,inact-mode-bg)
-                       (my-ml-vcs-pill            . ,my-ml-vcs-bg)
-                       (my-ml-vcs-pill-inactive   . ,inact-vcs-bg)
-                       (my-ml-check-pill          . ,my-ml-check-bg)
-                       (my-ml-check-pill-inactive . ,inact-check-bg)))
+                     `((my-ml-matches-pill-inactive . ,inact-matches-bg)
+                       (my-ml-file-pill             . ,my-ml-file-bg)
+                       (my-ml-file-pill-inactive    . ,inact-file-bg)
+                       (my-ml-mode-pill             . ,my-ml-mode-bg)
+                       (my-ml-mode-pill-inactive    . ,inact-mode-bg)
+                       (my-ml-vcs-pill              . ,my-ml-vcs-bg)
+                       (my-ml-vcs-pill-inactive     . ,inact-vcs-bg)
+                       (my-ml-check-pill            . ,my-ml-check-bg)
+                       (my-ml-check-pill-inactive   . ,inact-check-bg)))
         (unless (facep face) (make-face face))
         (set-face-attribute face nil :background bg :slant 'normal))
+      (unless (facep 'my-ml-matches-pill) (make-face 'my-ml-matches-pill))
+      (set-face-attribute 'my-ml-matches-pill nil
+                          :background my-ml-matches-bg :foreground matches-fg :slant 'normal)
       (unless (facep 'my-ml-evil-inactive) (make-face 'my-ml-evil-inactive))
       (set-face-attribute 'my-ml-evil-inactive nil
                           :inherit 'doom-modeline
                           :weight 'bold :slant 'normal
                           :background inact-evil-bg :foreground inact-evil-fg)
       (setq my-ml--evil-active-alist nil
-            my-ml--evil-inactive-alist nil)
+            my-ml--evil-inactive-alist nil
+            my-ml--evil-to-matches-active-alist nil
+            my-ml--evil-to-file-active-alist nil)
       (pcase-dolist (`(,state ,icon ,bg ,fg) my-ml-evil-specs)
         (let ((face (intern (format "doom-modeline-evil-%s-state" state))))
           (unless (facep face) (make-face face))
@@ -227,21 +251,33 @@
                               :inherit 'doom-modeline
                               :weight 'bold :slant 'normal
                               :background bg :foreground fg)
-          (push (cons state
-                      (concat (propertize icon 'face face)
-                              (funcall make-arrow state 'left bg my-ml-file-bg)))
+          (push (cons state (propertize icon 'face face))
                 my-ml--evil-active-alist)
-          (push (cons state
-                      (concat (propertize icon 'face 'my-ml-evil-inactive)
-                              inact-evil-arrow))
-                my-ml--evil-inactive-alist)))
+          (push (cons state (propertize icon 'face 'my-ml-evil-inactive))
+                my-ml--evil-inactive-alist)
+          (push (cons state (funcall make-arrow (format "%s-mat" state) 'left bg my-ml-matches-bg))
+                my-ml--evil-to-matches-active-alist)
+          (push (cons state (funcall make-arrow (format "%s-file" state) 'left bg my-ml-file-bg))
+                my-ml--evil-to-file-active-alist)))
       (setq my-ml--evil-default-active
-            (concat (propertize "[  ]" 'face 'doom-modeline-evil-normal-state)
-                    (funcall make-arrow 'default 'left normal-bg my-ml-file-bg))
+            (propertize "[  ]" 'face 'doom-modeline-evil-normal-state)
             my-ml--evil-default-inactive
-            (concat (propertize "[  ]" 'face 'my-ml-evil-inactive)
-                    inact-evil-arrow)
-            my-ml--file-spc-active        (propertize " " 'face 'my-ml-file-pill)
+            (propertize "[  ]" 'face 'my-ml-evil-inactive)
+            my-ml--evil-to-matches-default-active
+            (funcall make-arrow 'default-mat 'left normal-bg my-ml-matches-bg)
+            my-ml--evil-to-matches-inactive
+            (funcall make-arrow 'evil-mat-inact 'left inact-evil-bg inact-matches-bg)
+            my-ml--evil-to-file-default-active
+            (funcall make-arrow 'default-file 'left normal-bg my-ml-file-bg)
+            my-ml--evil-to-file-inactive
+            (funcall make-arrow 'evil-file-inact 'left inact-evil-bg inact-file-bg)
+            my-ml--matches-spc-active      (propertize " " 'face 'my-ml-matches-pill)
+            my-ml--matches-spc-inactive    (propertize " " 'face 'my-ml-matches-pill-inactive)
+            my-ml--matches-left-active     (funcall make-arrow 'mat-l-act   'left base-bg my-ml-matches-bg)
+            my-ml--matches-left-inactive   (funcall make-arrow 'mat-l-inact 'left inact-bg inact-matches-bg)
+            my-ml--matches-right-active    (funcall make-arrow 'mat-r-act   'left my-ml-matches-bg my-ml-file-bg)
+            my-ml--matches-right-inactive  (funcall make-arrow 'mat-r-inact 'left inact-matches-bg inact-file-bg)
+            my-ml--file-spc-active         (propertize " " 'face 'my-ml-file-pill)
             my-ml--file-spc-inactive      (propertize " " 'face 'my-ml-file-pill-inactive)
             my-ml--file-left-active       (funcall make-arrow 'file-l-act   'left  base-bg my-ml-file-bg)
             my-ml--file-left-inactive     (funcall make-arrow 'file-l-inact 'left  inact-bg inact-file-bg)
@@ -259,8 +295,9 @@
   (my-ml-setup)
   (advice-add 'enable-theme :after #'my-ml-setup)
 
-  ;; 定制 modals（Evil 图标 + 一阶箭头），并用 advice 为内置段添加分层次底色与一阶箭头
+  ;; 定制 modals（Evil 图标），并用 advice 为内置段添加分层次底色与一阶箭头
   (doom-modeline-def-segment modals
+    (setq my-ml--matches-shown nil)
     (when doom-modeline-modal
       (let ((state (and (boundp 'evil-state) evil-state)))
         (if (doom-modeline--active)
@@ -268,6 +305,14 @@
                 my-ml--evil-default-active)
           (or (cdr (assq state my-ml--evil-inactive-alist))
               my-ml--evil-default-inactive)))))
+
+  (defun my-ml--evil-arrow (active-alist default-active inactive-arrow)
+    "返回当前 Evil 状态对应的右侧一阶箭头."
+    (if (doom-modeline--active)
+        (let ((state (and (boundp 'evil-state) evil-state)))
+          (or (cdr (assq state active-alist))
+              default-active))
+      inactive-arrow))
 
   (defun my-ml--paint-bg (str pill-act pill-inact)
     "复制 STR 并为其叠加激活/非激活底色 face，不修改原缓存字符串."
@@ -291,18 +336,44 @@
 
   (defun my-ml--wrap-buffer-info (str)
     "为内置 `buffer-info' 段添加一阶箭头与底色."
-    (my-ml--wrap-pill str
-                      'my-ml-file-pill 'my-ml-file-pill-inactive
-                      (unless doom-modeline-modal my-ml--file-left-active)
-                      my-ml--file-right-active
-                      (unless doom-modeline-modal my-ml--file-left-inactive)
-                      my-ml--file-right-inactive
-                      my-ml--file-spc-active
-                      my-ml--file-spc-inactive))
+    (let ((from-matches my-ml--matches-shown))
+      (setq my-ml--matches-shown nil)
+      (my-ml--wrap-pill str
+                        'my-ml-file-pill 'my-ml-file-pill-inactive
+                        (cond (from-matches nil)
+                              (doom-modeline-modal
+                               (my-ml--evil-arrow my-ml--evil-to-file-active-alist
+                                                  my-ml--evil-to-file-default-active
+                                                  my-ml--evil-to-file-inactive))
+                              (t my-ml--file-left-active))
+                        my-ml--file-right-active
+                        (cond (from-matches nil)
+                              (doom-modeline-modal my-ml--evil-to-file-inactive)
+                              (t my-ml--file-left-inactive))
+                        my-ml--file-right-inactive
+                        my-ml--file-spc-active
+                        my-ml--file-spc-inactive)))
 
   (defun my-ml--wrap-matches (str)
-    "为内置 `matches' 段统一文件名区底色，保证过渡连续."
-    (my-ml--paint-bg str 'my-ml-file-pill 'my-ml-file-pill-inactive))
+    "为内置 `matches' 段添加一阶箭头与底色."
+    (if (and (stringp str) (not (string-match-p "\\`[[:space:]]*\\'" str)))
+        (let* ((active (doom-modeline--active))
+               (out (my-ml--paint-bg str 'my-ml-matches-pill 'my-ml-matches-pill-inactive))
+               (spc (if active my-ml--matches-spc-active my-ml--matches-spc-inactive))
+               (left (if doom-modeline-modal
+                         (my-ml--evil-arrow my-ml--evil-to-matches-active-alist
+                                            my-ml--evil-to-matches-default-active
+                                            my-ml--evil-to-matches-inactive)
+                       (if active my-ml--matches-left-active my-ml--matches-left-inactive)))
+               (right (if active my-ml--matches-right-active my-ml--matches-right-inactive)))
+          (setq my-ml--matches-shown t)
+          (concat left
+                  (unless (string-prefix-p " " str) spc)
+                  out
+                  (unless (string-suffix-p " " str) spc)
+                  right))
+      (setq my-ml--matches-shown nil)
+      str))
 
   (defun my-ml--wrap-major-mode (str)
     "为内置 `major-mode' 段添加左侧一阶箭头与底色，保证右侧至少有一个箭头."
@@ -341,6 +412,7 @@
 
   (let ((byte-compile-warnings nil))
     (dolist (fn '(doom-modeline-segment--modals
+                  my-ml--evil-arrow
                   my-ml--paint-bg
                   my-ml--wrap-pill
                   my-ml--wrap-buffer-info
