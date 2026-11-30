@@ -10,7 +10,7 @@
 ;; Package-Requires: ()
 ;; Last-Updated:
 ;;           By:
-;;     Update #: 314
+;;     Update #: 317
 ;; URL:
 ;; Doc URL:
 ;; Keywords:
@@ -92,230 +92,265 @@
 
 (use-package flucui-themes)
 
-;; Mode-line
-;; (use-package doom-modeline
-;;   :hook (after-init . doom-modeline-mode)
-;;   :init
-;;   (setq doom-modeline-icon (display-graphic-p)
-;;         doom-modeline-minor-modes t)
-;;   ;; prevent flash of unstyled modeline at startup
-;;   (unless after-init-time
-;;     (setq-default mode-line-format nil)))
-
 (use-package doom-modeline
   :hook (after-init . doom-modeline-mode)
   :init
   (setq doom-modeline-icon (display-graphic-p)
-        doom-modeline-minor-modes t
-        doom-modeline-modal nil
-        doom-modeline-time-icon nil
-        doom-modeline-lsp nil
-        doom-modeline-vcs-max-length 200
-        doom-modeline-buffer-file-name-style 'buffer-name
-        doom-modeline-enable-word-count nil)
+        doom-modeline-minor-modes t)
+  ;; prevent flash of unstyled modeline at startup
   (unless after-init-time
     (setq-default mode-line-format nil))
   :config
-  (require 'vc-git)
+  (require 'color)
 
-  ;; 字号：改这里即可整体缩放 modeline
-  (defconst my/ml-size 18)
-  ;; ---- 配色 ----
-  (defvar my-ml-palette
-    '((normal   "#7aa2f7" "black")
-      (insert   "#9ece6a" "black")
-      (visual   "#e0af68" "black")
-      (replace  "#f7768e" "black")
-      (motion   "#bb9af7" "black")
-      (operator "orange"  "black")
-      (emacs    "purple"  "black")
-      (filename "#3b4261" "#7aa2f7")
-      (modified "#3b4261" "#e0af68")
-      (git      "#3b4261" "#7aa2f7")
-      (time     "#7aa2f7" "black"))
-    "modeline 各段配色.")
+  ;; Evil 状态图标与配色：(state icon bg fg)
+  (defvar my-ml-evil-specs
+    '((normal   "[  ]" "#7aa2f7" "black")
+      (insert   "[  ]" "#9ece6a" "black")
+      (visual   "[  ]" "#e0af68" "black")
+      (replace  "[  ]" "#f7768e" "black")
+      (motion   "[  ]" "#bb9af7" "black")
+      (operator "[  ]" "#ff9e64" "black")
+      (emacs    "[  ]" "#9d7cd8" "black"))
+    "Evil 状态对应的图标与配色.")
 
-  (defun my-ml-bg (r) (nth 1 (assq r my-ml-palette)))
+  (defvar my-ml-file-bg  "#3b4261"
+    "文件名段底色.")
+  (defvar my-ml-mode-bg  "#303850"
+    "主模式段底色（右侧第 1 阶）.")
+  (defvar my-ml-vcs-bg   "#3e4d6e"
+    "Git 分支段底色（右侧第 2 阶）.")
+  (defvar my-ml-check-bg "#4e628c"
+    "语法检查段底色（右侧第 3 阶）.")
 
-  (defun my-ml-fg (r) (nth 2 (assq r my-ml-palette)))
+  (defvar my-ml--evil-active-alist nil)
+  (defvar my-ml--evil-inactive-alist nil)
+  (defvar my-ml--evil-default-active "")
+  (defvar my-ml--evil-default-inactive "")
+  (defvar my-ml--file-spc-active " ")
+  (defvar my-ml--file-spc-inactive " ")
+  (defvar my-ml--file-left-active "")
+  (defvar my-ml--file-left-inactive "")
+  (defvar my-ml--file-right-active "")
+  (defvar my-ml--file-right-inactive "")
+  (defvar my-ml--mode-left-active "")
+  (defvar my-ml--mode-left-inactive "")
+  (defvar my-ml--vcs-left-active "")
+  (defvar my-ml--vcs-left-inactive "")
+  (defvar my-ml--check-from-vcs-active "")
+  (defvar my-ml--check-from-vcs-inactive "")
+  (defvar my-ml--check-from-mode-active "")
+  (defvar my-ml--check-from-mode-inactive "")
 
-  (defun my-ml-icons-p ()
-    (and (display-graphic-p)
-         (bound-and-true-p doom-modeline-icon)
-         (fboundp 'nerd-icons-mdicon)))
+  (defun my-ml--hex-to-rgb (color)
+    "将 COLOR 解析为 (R G B)（范围 0..255），优先直解 #RRGGBB 以规避 TTY 色彩量化."
+    (if (and (stringp color)
+             (string-match
+              "^#\\([0-9a-fA-F]\\{2\\}\\)\\([0-9a-fA-F]\\{2\\}\\)\\([0-9a-fA-F]\\{2\\}\\)$"
+              color))
+        (list (string-to-number (match-string 1 color) 16)
+              (string-to-number (match-string 2 color) 16)
+              (string-to-number (match-string 3 color) 16))
+      (if-let* ((rgb (and (stringp color) (color-name-to-rgb color))))
+          (mapcar (lambda (c) (min 255 (max 0 (round (* c 255))))) rgb)
+        '(0 0 0))))
 
-  ;; ---- face / 字体（全部显式 slant normal 压掉斜体）----
-  (defun my-ml-set-faces ()
-    (dolist (r '(normal insert visual replace motion operator emacs))
-      (set-face-attribute (intern (format "doom-modeline-evil-%s-state" r)) nil
-                          :inherit 'doom-modeline :weight 'bold :slant 'normal
-                          :background (my-ml-bg r) :foreground (my-ml-fg r)))
-    (dolist (p '((doom-modeline-buffer-file . filename)
-                 (doom-modeline-buffer-modified . modified)
-                 (doom-modeline-git-state . git)
-                 (doom-modeline-time-state . time)))
-      (unless (facep (car p)) (make-face (car p)))
-      (set-face-attribute (car p) nil :inherit 'doom-modeline :weight 'bold :slant 'normal
-                          :background (my-ml-bg (cdr p))
-                          :foreground (my-ml-fg (cdr p))))
-    (dolist (f '(mode-line mode-line-inactive))
-      (if (display-graphic-p)
-          (set-face-attribute f nil
-                              :family "Maple Mono NF CN"
-                              :height (* my/ml-size 10)
-                              :weight 'normal :slant 'normal
-                              :box nil :underline nil)
-        (set-face-attribute f nil
-                            :family "Maple Mono NF CN"
-                            :height (* my/ml-size 10)
-                            :weight 'normal :slant 'normal
-                            :box nil :underline nil)))
+  (defun my-ml--blend (c1 c2 alpha)
+    "线性混合 C1 与 C2，ALPHA=1.0 返回 C1，ALPHA=0.0 返回 C2."
+    (let* ((rgb1 (my-ml--hex-to-rgb c1))
+           (rgb2 (my-ml--hex-to-rgb c2))
+           (mix (lambda (a b)
+                  (min 255 (max 0 (round (+ (* alpha a) (* (- 1.0 alpha) b))))))))
+      (format "#%02x%02x%02x"
+              (funcall mix (nth 0 rgb1) (nth 0 rgb2))
+              (funcall mix (nth 1 rgb1) (nth 1 rgb2))
+              (funcall mix (nth 2 rgb1) (nth 2 rgb2)))))
 
-    (set-face-attribute 'doom-modeline nil :slant 'normal :weight 'normal)
-
-    ;; 箭头取色用的 face
-    (dolist (r '(normal insert visual replace motion operator emacs filename modified git time base inactive))
-      (let* ((face (intern (format "my-ml-arrow-%s" r)))
-             (bg (pcase r
-                   ('base (or (face-background 'mode-line nil t) "#000000"))
-                   ('inactive (or (face-background 'mode-line-inactive nil t) "#000000"))
-                   (_ (my-ml-bg r)))))
-        (unless (facep face) (make-face face))
-        (set-face-attribute face nil :inherit 'doom-modeline
-                            :inverse-video nil :foreground "black"
-                            :background bg :weight 'bold :slant 'normal))))
-  (my-ml-set-faces)
-  (advice-add 'enable-theme :after (lambda (&rest _) (my-ml-set-faces)))
-  ;; ---- 纯文本三角箭头（GUI/TTY 一致）----
-  (defun my-ml-face-bg (face)
+  (defun my-ml--resolve-bg (face)
+    "获取 FACE 背景色，未指定时回退为 #000000."
     (let ((c (face-background face nil t)))
-      (if (and (stringp c) (not (string-prefix-p "unspecified" c))) c "#000000")))
-  (defun my-ml-tri-left (f1 f2)
-    "左→右三角 U+E0B0：前景取 F1 背景色，底色取 F2 背景色。"
-    (propertize "" 'face
-                (list :inherit 'doom-modeline :slant 'normal :weight 'bold
-                      :foreground (my-ml-face-bg f1)
-                      :background (my-ml-face-bg f2))))
-  (defun my-ml-tri-right (f1 f2)
-    "右→左三角 U+E0B2：底色取 F1 背景色，前景取 F2 背景色。"
-    (propertize "" 'face
-                (list :inherit 'doom-modeline :slant 'normal :weight 'bold
-                      :foreground (my-ml-face-bg f2)
-                      :background (my-ml-face-bg f1))))
-  (defun my-ml-sep (dir f1 f2)
-    (if (eq dir 'left) (my-ml-tri-left f1 f2) (my-ml-tri-right f1 f2)))
-  (defun my-ml-sep-gap (left-face right-face dir)
-    "带 mode-line 底色间隔的两段箭头。"
-    (if (eq dir 'left)
-        (concat (my-ml-tri-left left-face (my-ml-base-arrow-face))
-                (my-ml-tri-left (my-ml-base-arrow-face) right-face))
-      (concat (my-ml-tri-right left-face (my-ml-base-arrow-face))
-              (my-ml-tri-right (my-ml-base-arrow-face) right-face))))
-  (defun my-ml-base-face ()
-    (if (doom-modeline--active) 'mode-line 'mode-line-inactive))
-  (defun my-ml-base-arrow-face ()
-    (if (doom-modeline--active) 'my-ml-arrow-base 'my-ml-arrow-inactive))
-  (defun my-ml-state-arrow-face ()
-    (if (doom-modeline--active)
-        (pcase (and (boundp 'evil-state) evil-state)
-          ('insert   'my-ml-arrow-insert)
-          ('visual   'my-ml-arrow-visual)
-          ('replace  'my-ml-arrow-replace)
-          ('motion   'my-ml-arrow-motion)
-          ('operator 'my-ml-arrow-operator)
-          ('emacs    'my-ml-arrow-emacs)
-          (_         'my-ml-arrow-normal))
-      'my-ml-arrow-normal))
-  (defun my-ml-git-branch ()
-    (when-let* ((file (buffer-file-name))
-                ((eq (vc-backend file) 'Git))
-                (branch (vc-git--symbolic-ref file)))
-      (concat
-       (propertize " " 'face 'doom-modeline-git-state)
-       (propertize (concat branch
-                           (if (eq (vc-state file) 'up-to-date) "" "꙳") " ")
-                   'face 'doom-modeline-git-state))))
-  (doom-modeline-def-segment my-evil-state
-    (propertize
-     (pcase (and (boundp 'evil-state) evil-state)
-       ('normal  "[  ]")  ('insert  "[  ]")
-       ('visual  "[  ]")  ('operator "[  ]")
-       ('motion  "[  ]")  ('emacs   "[  ]")
-       ('replace "[ ]") (_        "[  ]"))
-     'face (if (doom-modeline--active)
-               (pcase (and (boundp 'evil-state) evil-state)
-                 ('insert  'doom-modeline-evil-insert-state)
-                 ('visual  'doom-modeline-evil-visual-state)
-                 ('operator 'doom-modeline-evil-operator-state)
-                 ('emacs 'doom-modeline-evil-emacs-state)
-                 ('replace 'doom-modeline-evil-replace-state)
-                 ('motion  'doom-modeline-evil-motion-state)
-                 (_        'doom-modeline-evil-normal-state))
-             'doom-modeline-evil-normal-state)))
+      (if (and (stringp c) (not (string-prefix-p "unspecified" c)))
+          c
+        "#000000")))
 
-  (defun my-ml-file-arrow-face ()
-    (if (buffer-modified-p) 'my-ml-arrow-modified 'my-ml-arrow-filename))
+  (defun my-ml-setup (&rest _)
+    "配置 Evil、文件与右侧各段 face，并预构建一阶分层次 Powerline 箭头缓存."
+    (dolist (f '(mode-line mode-line-inactive))
+      (set-face-attribute f nil :slant 'normal :box nil :underline nil))
+    (set-face-attribute 'doom-modeline nil :slant 'normal :weight 'normal)
+    (let* ((base-bg (my-ml--resolve-bg 'mode-line))
+           (inact-bg (my-ml--resolve-bg 'mode-line-inactive))
+           (normal-bg (nth 2 (assq 'normal my-ml-evil-specs)))
+           (inact-evil-bg  (my-ml--blend normal-bg inact-bg 0.35))
+           (inact-file-bg  (my-ml--blend my-ml-file-bg inact-bg 0.50))
+           (inact-mode-bg  (my-ml--blend my-ml-mode-bg inact-bg 0.50))
+           (inact-vcs-bg   (my-ml--blend my-ml-vcs-bg inact-bg 0.55))
+           (inact-check-bg (my-ml--blend my-ml-check-bg inact-bg 0.60))
+           (inact-evil-fg (if (> (apply #'+ (my-ml--hex-to-rgb inact-evil-bg)) 384)
+                              "#333333"
+                            "#b4c2e0"))
+           (make-arrow
+            (lambda (name dir c-left c-right)
+              (let ((glyph (if (eq dir 'left) "" ""))
+                    (fg (if (eq dir 'left) c-left c-right))
+                    (bg (if (eq dir 'left) c-right c-left))
+                    (face (intern (format "my-ml-arrow-%s" name))))
+                (unless (facep face) (make-face face))
+                (set-face-attribute face nil
+                                    :inherit 'doom-modeline
+                                    :weight 'bold :slant 'normal
+                                    :foreground fg :background bg)
+                (propertize glyph 'face face))))
+           (inact-evil-arrow (funcall make-arrow 'evil-inact 'left inact-evil-bg inact-file-bg)))
+      (pcase-dolist (`(,face . ,bg)
+                     `((my-ml-file-pill           . ,my-ml-file-bg)
+                       (my-ml-file-pill-inactive  . ,inact-file-bg)
+                       (my-ml-mode-pill           . ,my-ml-mode-bg)
+                       (my-ml-mode-pill-inactive  . ,inact-mode-bg)
+                       (my-ml-vcs-pill            . ,my-ml-vcs-bg)
+                       (my-ml-vcs-pill-inactive   . ,inact-vcs-bg)
+                       (my-ml-check-pill          . ,my-ml-check-bg)
+                       (my-ml-check-pill-inactive . ,inact-check-bg)))
+        (unless (facep face) (make-face face))
+        (set-face-attribute face nil :background bg :slant 'normal))
+      (unless (facep 'my-ml-evil-inactive) (make-face 'my-ml-evil-inactive))
+      (set-face-attribute 'my-ml-evil-inactive nil
+                          :inherit 'doom-modeline
+                          :weight 'bold :slant 'normal
+                          :background inact-evil-bg :foreground inact-evil-fg)
+      (setq my-ml--evil-active-alist nil
+            my-ml--evil-inactive-alist nil)
+      (pcase-dolist (`(,state ,icon ,bg ,fg) my-ml-evil-specs)
+        (let ((face (intern (format "doom-modeline-evil-%s-state" state))))
+          (unless (facep face) (make-face face))
+          (set-face-attribute face nil
+                              :inherit 'doom-modeline
+                              :weight 'bold :slant 'normal
+                              :background bg :foreground fg)
+          (push (cons state
+                      (concat (propertize icon 'face face)
+                              (funcall make-arrow state 'left bg my-ml-file-bg)))
+                my-ml--evil-active-alist)
+          (push (cons state
+                      (concat (propertize icon 'face 'my-ml-evil-inactive)
+                              inact-evil-arrow))
+                my-ml--evil-inactive-alist)))
+      (setq my-ml--evil-default-active
+            (concat (propertize "[  ]" 'face 'doom-modeline-evil-normal-state)
+                    (funcall make-arrow 'default 'left normal-bg my-ml-file-bg))
+            my-ml--evil-default-inactive
+            (concat (propertize "[  ]" 'face 'my-ml-evil-inactive)
+                    inact-evil-arrow)
+            my-ml--file-spc-active        (propertize " " 'face 'my-ml-file-pill)
+            my-ml--file-spc-inactive      (propertize " " 'face 'my-ml-file-pill-inactive)
+            my-ml--file-left-active       (funcall make-arrow 'file-l-act   'left  base-bg my-ml-file-bg)
+            my-ml--file-left-inactive     (funcall make-arrow 'file-l-inact 'left  inact-bg inact-file-bg)
+            my-ml--file-right-active      (funcall make-arrow 'file-r-act   'left  my-ml-file-bg base-bg)
+            my-ml--file-right-inactive    (funcall make-arrow 'file-r-inact 'left  inact-file-bg inact-bg)
+            my-ml--mode-left-active       (funcall make-arrow 'mode-l-act   'right base-bg my-ml-mode-bg)
+            my-ml--mode-left-inactive     (funcall make-arrow 'mode-l-inact 'right inact-bg inact-mode-bg)
+            my-ml--vcs-left-active        (funcall make-arrow 'vcs-l-act    'right my-ml-mode-bg my-ml-vcs-bg)
+            my-ml--vcs-left-inactive      (funcall make-arrow 'vcs-l-inact  'right inact-mode-bg inact-vcs-bg)
+            my-ml--check-from-vcs-active   (funcall make-arrow 'chk-vcs-act  'right my-ml-vcs-bg my-ml-check-bg)
+            my-ml--check-from-vcs-inactive (funcall make-arrow 'chk-vcs-ina  'right inact-vcs-bg inact-check-bg)
+            my-ml--check-from-mode-active  (funcall make-arrow 'chk-mod-act  'right my-ml-mode-bg my-ml-check-bg)
+            my-ml--check-from-mode-inactive (funcall make-arrow 'chk-mod-ina 'right inact-mode-bg inact-check-bg))))
 
-  (doom-modeline-def-segment my-arrow-state-file
-    (my-ml-sep-gap (my-ml-state-arrow-face) (my-ml-file-arrow-face) 'left))
+  (my-ml-setup)
+  (advice-add 'enable-theme :after #'my-ml-setup)
 
-  (doom-modeline-def-segment my-arrow-file-base
-    (my-ml-sep 'left (my-ml-file-arrow-face) (my-ml-base-arrow-face)))
+  ;; 定制 modals（Evil 图标 + 一阶箭头），并用 advice 为内置段添加分层次底色与一阶箭头
+  (doom-modeline-def-segment modals
+    (when doom-modeline-modal
+      (let ((state (and (boundp 'evil-state) evil-state)))
+        (if (doom-modeline--active)
+            (or (cdr (assq state my-ml--evil-active-alist))
+                my-ml--evil-default-active)
+          (or (cdr (assq state my-ml--evil-inactive-alist))
+              my-ml--evil-default-inactive)))))
 
-  (doom-modeline-def-segment my-filename
-    (let* ((modified (buffer-modified-p))
-           (role (if modified 'modified 'filename))
-           (face (if modified
-                     'doom-modeline-buffer-modified
-                   'doom-modeline-buffer-file)))
-      (concat
-       (when (my-ml-icons-p)
-         (let ((icon (doom-modeline-icon-for-buffer)))
-           (when (stringp icon)
-             (let ((iface (get-text-property 0 'face icon)))
-               (concat
-                (propertize " " 'face face)
-                (propertize icon 'face
-                            (append (if (listp iface) iface (list :inherit iface))
-                                    (list :foreground (my-ml-fg role)
-                                          :background (my-ml-bg role)))))))))
-       (propertize (concat " " (buffer-name)
-                           (if modified "꙳" "") " ")
-                   'face face))))
+  (defun my-ml--paint-bg (str pill-act pill-inact)
+    "复制 STR 并为其叠加激活/非激活底色 face，不修改原缓存字符串."
+    (if (and (stringp str) (not (string-empty-p str)))
+        (let ((out (copy-sequence str)))
+          (add-face-text-property 0 (length out)
+                                  (if (doom-modeline--active) pill-act pill-inact)
+                                  nil out)
+          out)
+      str))
 
-  (doom-modeline-def-segment my-git-branch
-    (my-ml-git-branch))
+  (defun my-ml--wrap-pill (str pill-act pill-inact left-act right-act left-inact right-inact
+                               &optional spc-act spc-inact)
+    "为非空 modeline 段 STR 添加底色与左右一阶 Powerline 箭头."
+    (if (and (stringp str) (not (string-empty-p str)))
+        (let ((out (my-ml--paint-bg str pill-act pill-inact)))
+          (if (doom-modeline--active)
+              (concat left-act out spc-act right-act)
+            (concat left-inact out spc-inact right-inact)))
+      str))
 
-  (doom-modeline-def-segment my-arrow-git-start
-    (my-ml-sep 'right (my-ml-base-arrow-face)
-               (if (my-ml-git-branch) 'my-ml-arrow-git 'my-ml-arrow-time)))
+  (defun my-ml--wrap-buffer-info (str)
+    "为内置 `buffer-info' 段添加一阶箭头与底色."
+    (my-ml--wrap-pill str
+                      'my-ml-file-pill 'my-ml-file-pill-inactive
+                      (unless doom-modeline-modal my-ml--file-left-active)
+                      my-ml--file-right-active
+                      (unless doom-modeline-modal my-ml--file-left-inactive)
+                      my-ml--file-right-inactive
+                      my-ml--file-spc-active
+                      my-ml--file-spc-inactive))
 
-  (doom-modeline-def-segment my-arrow-git-time
-    (when (my-ml-git-branch)
-      (my-ml-sep-gap 'my-ml-arrow-git 'my-ml-arrow-time 'right)))
+  (defun my-ml--wrap-matches (str)
+    "为内置 `matches' 段统一文件名区底色，保证过渡连续."
+    (my-ml--paint-bg str 'my-ml-file-pill 'my-ml-file-pill-inactive))
 
-  (doom-modeline-def-segment my-time
-    (concat
-     (when (my-ml-icons-p)
-       (let* ((icon (nerd-icons-mdicon "nf-md-clock"))
-              (face (get-text-property 0 'face icon)))
-         (when (and (stringp icon) (not (string-empty-p icon)))
-           (concat
-            (propertize " " 'face 'doom-modeline-time-state)
-            (propertize icon
-                        'face (append (if (listp face) face (list :inherit face))
-                                      (list :foreground (my-ml-fg 'time)
-                                            :background (my-ml-bg 'time)))
-                        'display '(raise 0.1))))))
-     (propertize (format-time-string " %H:%M ")
-                 'face 'doom-modeline-time-state)))
-  ;; ---- 布局 ----
-  (doom-modeline-def-modeline 'main
-    '(window-number my-evil-state my-arrow-state-file my-filename my-arrow-file-base
-                    buffer-position parrot selection-info matches)
-    '(compilation misc-info debug lsp spell minor-modes input-method indent-info
-                  buffer-encoding major-mode process check
-                  my-arrow-git-start my-git-branch my-arrow-git-time my-time)))
+  (defun my-ml--wrap-major-mode (str)
+    "为内置 `major-mode' 段添加左侧一阶箭头与底色，保证右侧至少有一个箭头."
+    (my-ml--wrap-pill str
+                      'my-ml-mode-pill 'my-ml-mode-pill-inactive
+                      my-ml--mode-left-active nil
+                      my-ml--mode-left-inactive nil))
+
+  (defun my-ml--wrap-process (str)
+    "为内置 `process' 段统一主模式区底色，保证右侧衔接连续."
+    (my-ml--paint-bg str 'my-ml-mode-pill 'my-ml-mode-pill-inactive))
+
+  (defun my-ml--wrap-vcs (str)
+    "为内置 `vcs' 段添加左侧一阶箭头与底色."
+    (my-ml--wrap-pill str
+                      'my-ml-vcs-pill 'my-ml-vcs-pill-inactive
+                      my-ml--vcs-left-active nil
+                      my-ml--vcs-left-inactive nil))
+
+  (defun my-ml--wrap-check (str)
+    "为内置 `check' 段添加左侧一阶箭头与底色."
+    (let ((has-vcs (bound-and-true-p doom-modeline--vcs)))
+      (my-ml--wrap-pill str
+                        'my-ml-check-pill 'my-ml-check-pill-inactive
+                        (if has-vcs my-ml--check-from-vcs-active my-ml--check-from-mode-active)
+                        nil
+                        (if has-vcs my-ml--check-from-vcs-inactive my-ml--check-from-mode-inactive)
+                        nil)))
+
+  (advice-add 'doom-modeline-segment--buffer-info :filter-return #'my-ml--wrap-buffer-info)
+  (advice-add 'doom-modeline-segment--matches :filter-return #'my-ml--wrap-matches)
+  (advice-add 'doom-modeline-segment--major-mode :filter-return #'my-ml--wrap-major-mode)
+  (advice-add 'doom-modeline-segment--process :filter-return #'my-ml--wrap-process)
+  (advice-add 'doom-modeline-segment--vcs :filter-return #'my-ml--wrap-vcs)
+  (advice-add 'doom-modeline-segment--check :filter-return #'my-ml--wrap-check)
+
+  (let ((byte-compile-warnings nil))
+    (dolist (fn '(doom-modeline-segment--modals
+                  my-ml--paint-bg
+                  my-ml--wrap-pill
+                  my-ml--wrap-buffer-info
+                  my-ml--wrap-matches
+                  my-ml--wrap-major-mode
+                  my-ml--wrap-process
+                  my-ml--wrap-vcs
+                  my-ml--wrap-check))
+      (unless (byte-code-function-p (symbol-function fn))
+        (byte-compile fn)))))
 
 ;; A minor-mode menu for mode-line
 (use-package minions
