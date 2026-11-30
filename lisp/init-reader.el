@@ -224,13 +224,14 @@
         calibredb-db-dir (expand-file-name "metadata.db" calibredb-root-dir)
         calibredb-format-nerd-icons t))
 
-(use-package epub-reader
+(use-package textui
   :load-path "site-lisp/textui")
 
 (use-package epub-reader
   :commands (epub-reader-open)
   :load-path "site-lisp/epub-reader")
 
+;; call emureader-build to build before use
 (use-package emureader)
 
 (provide 'init-reader)
