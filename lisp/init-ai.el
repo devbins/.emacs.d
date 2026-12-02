@@ -375,6 +375,15 @@
          :map dsh-emacs-mode-map
          ("C-c C-a" . dsh-emacs-attach-file)))
 
+(use-package ai-code
+  :bind ("C-c C-," . ai-code-menu)
+  :config
+  (ai-code-set-backend 'antigravity)
+  (setq ai-code-backends-infra-terminal-backend 'ghostel
+        ai-code-notifications-enabled t)
+  (ai-code-session-attention-mode 1)
+  (add-hook 'ai-code-prompt-mode-hook #'ai-code-prompt-completion-setup))
+
 (provide 'init-ai)
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;; init-ai.el ends here
