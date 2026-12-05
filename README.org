@@ -1,12 +1,21 @@
 #+HTML_HEAD: <link rel="stylesheet" type="text/css" href="http://gongzhitaao.org/orgcss/org.css"/>
+#+PROPERTY: header-args:sh :tangle no :shebang "#!/usr/bin/env bash" :comments link
 * Emacs
 ** 介绍
    这份 =Emacs= 配置基于 [[https://github.com/seagle0128/.emacs.d][Centaur Emacs]] 定制而来，增加了 =Vim(Evil)= 的支持，使用 [[https://github.com/syl20bnr/spacemacs][Spacemacs]] 的快捷键绑定。因为之前一直使用 [[https://github.com/syl20bnr/spacemacs][Spacemacs]] 所以习惯了它的快捷键。
+** 使用 org-babel tangle
+   本文件中标记了 =:tangle= 的安装命令块可以通过 =M-x org-babel-tangle= （=C-c C-v t=）导出到 =scripts/= 目录：
+   - =scripts/setup-mac.sh= ：macOS 相关安装
+   - =scripts/setup-arch.sh= ：Arch/Manjaro 相关安装
+   - =scripts/setup-ubuntu.sh= ：Ubuntu 相关安装
+   - =scripts/setup-common.sh= ：跨平台通用安装
+   未标记 =:tangle= 的代码块为文档示例，不参与导出。
+
 ** Screenshot
    [[file:./screenshot.png]]
 ** Emacs 编译
    Ubuntu
-   #+begin_src sh
+   #+begin_src sh :tangle scripts/setup-ubuntu-emacs.sh
    sudo apt install -y build-essential texinfo libx11-dev libxpm-dev libjpeg-dev libpng-dev libgif-dev libtiff-dev libgtk-3-dev libncurses-dev libgnutls28-dev libxml2-dev libjansson-dev librsvg2-dev libgccjit0 libgccjit-11-dev libmagickwand-dev libtree-sitter-dev
    git clone https://github.com/emacs-mirror/emacs.git --depth=1
    cd emacs
@@ -16,7 +25,7 @@
    sudo make install
    #+end_src
 ** 安装
-   #+begin_src sh
+   #+begin_src sh :tangle no
    mv .emacs.d .emacs.d.bak
    git clone --recurse-submodules -j8 https://github.com/devbins/.emacs.d.git
    #+end_src
@@ -88,17 +97,17 @@
     | SPC r l | 给节点设置别名     | =org-roam-alias-add=          |
 ** lsp
 *** Bash
-    #+begin_src sh
+    #+begin_src sh :tangle scripts/setup-common.sh
     npm i -g bash-language-server
     #+end_src
 *** C/C++
 **** Server 安装
 ***** Mac
-      #+begin_src sh
+      #+begin_src sh :tangle scripts/setup-mac.sh
       brew install ccls
       #+end_src
       手动安装
-      #+begin_src sh
+      #+begin_src sh :tangle scripts/setup-mac.sh
       brew install cmake llvm
       git clone --depth=1 --recursive https://github.com/MaskRay/ccls
       cd ccls
@@ -106,11 +115,11 @@
       cmake --build Release --target install
       #+end_src
 ***** Arch
-      #+begin_src sh
+      #+begin_src sh :tangle scripts/setup-arch.sh
       sudo pacman -S ccls
       #+end_src
 ***** Ubuntu 20.04LTS
-      #+begin_src sh
+      #+begin_src sh :tangle scripts/setup-ubuntu.sh
       sudo apt install cmake zlib1g-dev libncurses-dev clang libclang-dev
       git clone --depth=1 --recursive https://github.com/MaskRay/ccls
       cd ccls
@@ -121,12 +130,12 @@
       cmake --build Release
       #+end_src
 **** debug
-     #+begin_src sh
+     #+begin_src sh :tangle scripts/setup-arch.sh
      sudo pacman -S node unzip gdb lldb
      #+end_src
      =M-x dap-gdb-lldb-setup=
 **** format
-     #+begin_src sh
+     #+begin_src sh :tangle scripts/setup-mac.sh
      brew install clang-format
      #+end_src
      =.clang-format= example base llvm
@@ -139,74 +148,76 @@
      #+end_example
 *** Go
 **** Server 安装
-     #+begin_src sh
+     #+begin_src sh :tangle scripts/setup-common.sh
      go install golang.org/x/tools/gopls@latest
      #+end_src
 **** debug
-     #+begin_src sh
+     #+begin_src sh :tangle scripts/setup-common.sh
      go install github.com/go-delve/delve/cmd/dlv@latest
      #+end_src
 *** Rust
     安装好 =Rust= 之后，需要安装 RLS(Rust Language Server)
-    #+begin_src sh
+    #+begin_src sh :tangle scripts/setup-common.sh
     rustup component add rust-anzlyer
     #+end_src
 *** Python
 **** Server 安装
 ***** basedpyright
-      #+begin_src sh
+      #+begin_src sh :tangle scripts/setup-common.sh
       pip install basedpyright
       #+end_src
 ***** pyright
-      #+begin_src sh
+      #+begin_src sh :tangle scripts/setup-common.sh
       npm i -g pyright
       #+end_src
 ***** ruff
       如果和 =Anaconda= 一起使用，需要在对应的 =env= 中安装，也就是每个 =env= 都要安装一遍。
-      #+begin_src sh
+      #+begin_src sh :tangle scripts/setup-common.sh
       pip install ruff-lsp
       #+end_src
 **** debug
-     #+begin_src sh
+     #+begin_src sh :tangle scripts/setup-common.sh
      pip install debugpy
      #+end_src
 *** CMake
-    #+begin_src sh
+    #+begin_src sh :tangle scripts/setup-common.sh
     pip install cmake-language-server
     #+end_src
 *** Json
-    #+begin_src sh
+    #+begin_src sh :tangle scripts/setup-common.sh
     npm i -g vscode-json-languageserver
     #+end_src
 *** Java
-    #+begin_src sh
+    #+begin_src sh :tangle scripts/setup-mac.sh
     brew install jdtls
     #+end_src
 *** Kotlin
     格式化工具
-    #+begin_src sh
+    #+begin_src sh :tangle scripts/setup-mac.sh
     brew install ktlint
     #+end_src
 *** Web
 **** Javascript/Typescript
-     #+begin_src sh
+     #+begin_src sh :tangle scripts/setup-mac.sh
      brew install deno
+     #+end_src
+     #+begin_src sh :tangle scripts/setup-common.sh
      npm -i g typescript typescript-language-server
      #+end_src
 **** html/css
-     #+begin_src sh
+     #+begin_src sh :tangle scripts/setup-common.sh
      npm install -g vscode-langservers-extracted
      #+end_src
 **** vue
-     #+begin_src sh
+     #+begin_src sh :tangle scripts/setup-common.sh
      npm i -g @vue/language-server
      #+end_src
 *** YAML
-    #+begin_src sh
+    #+begin_src sh :tangle scripts/setup-common.sh
     npm install -g yaml-language-server
     #+end_src
 ** go
-   #+begin_src sh
+   #+begin_src sh :tangle scripts/setup-common.sh
    go install honnef.co/go/tools/cmd/staticcheck@latest
    go install github.com/zmb3/gogetdoc@latest
    go install github.com/josharian/impl@latest
@@ -214,34 +225,13 @@
    go install github.com/davidrjenni/reftools/cmd/fillstruct@latest
    go install github.com/fatih/gomodifytags@latest
    #+end_src
-** Python 工作流
-*** 新建Conda env
-    #+begin_src sh
-    conda create -n xxx
-    conda activate xxx
-    #+end_src
-*** 搭建lsp依赖
-    #+begin_src sh
-    pip install basedpyright
-    pip install ruff-lsp
-    #+end_src
-*** 创建工程
-    #+begin_src sh
-    poetry new xxx
-    #+end_src
-*** 编写代码
-    =conda-env-activate= 选择刚刚创建的环境
-** vterm
-   #+begin_src sh
-   sudo pacman -S libvterm
-   #+end_src
 ** ctags
 *** Mac
-    #+begin_src sh
+    #+begin_src sh :tangle scripts/setup-mac.sh
     brew install --HEAD universal-ctags/universal-ctags/universal-ctags
     #+end_src
 *** Linux
-    #+begin_src sh
+    #+begin_src sh :tangle scripts/setup-arch.sh
     git clone https://github.com/universal-ctags/ctags.git
     cd ctags
     ./autogen.sh
@@ -251,7 +241,7 @@
     #+end_src
 ** rtags
 *** Mac
-    #+begin_src sh
+    #+begin_src sh :tangle scripts/setup-mac.sh
     brew install llvm
     export PATH=/usr/local/opt/llvm/bin:$PATH
     git clone --recursive https://github.com/Andersbakken/rtags.git
@@ -261,7 +251,7 @@
     make
     #+end_src
 *** Linux(Manjaro)
-    #+begin_src sh
+    #+begin_src sh :tangle scripts/setup-arch.sh
     git clone --recursive https://github.com/Andersbakken/rtags.git
     cd rtags
     mkdir build && cd build
@@ -272,7 +262,7 @@
     #+end_src
 ** flymake
 *** shell
-    #+begin_src sh
+    #+begin_src sh :tangle scripts/setup-mac.sh
     brew install shellcheck
     #+end_src
 ** gptel
@@ -285,7 +275,7 @@
 ** debug(dape)
 *** C/C++/Rust
     1. 安装 llvm
-       #+begin_src sh
+       #+begin_src sh :tangle scripts/setup-mac.sh
        brew install llvm
        #+end_src
 
@@ -308,7 +298,7 @@
 *** js
     1. 安装 vscode-js-debug
        到[[https://github.com/microsoft/vscode-js-debug/releases][Releases · microsoft/vscode-js-debug]]下载最新的 Release
-       #+begin_src sh
+       #+begin_src sh :tangle scripts/setup-common.sh
        mkdir -p ~/.emacs.d/debug-adapters
        tar -xvzf js-debug-dap-<version>.tar.gz -C ~/.emacs.d/debug-adapters
        #+end_src
@@ -318,8 +308,10 @@
 
 ** 播放音乐
    音乐播放依赖 =mplayer= ，使用之前需要安装，可以通过如下方式安装
-   #+begin_src sh
+   #+begin_src sh :tangle no
    sudo pacman -S mplayer # arch
+   #+end_src
+   #+begin_src sh :tangle no
    brew install mplayer # mac
    #+end_src
 
@@ -346,26 +338,27 @@
    
 ** 安装字体 
 *** Mac
-    #+begin_src sh
+    #+begin_src sh :tangle scripts/setup-mac.sh
     brew tap homebrew/cask-fonts
     brew install --cask font-jetbrains-mono
     brew install --cask font-maple-mono-nf-cn
     brew install font-lxgw-wenkai
     #+end_src
 
-*** Manjaro
-    #+begin_src sh
+*** Arch 系
+    #+begin_src sh :tangle scripts/setup-arch.sh
     sudo pacman -S --noconfirm ttf-jetbrains-mono ttf-fira-code ttf-symbola
+    paru -S ttf-maplemono-nf-unhinted
     #+end_src
 
 *** Ubuntu
-    #+begin_src sh
+    #+begin_src sh :tangle scripts/setup-ubuntu.sh
     sudo apt install fonts-symbola
     #+end_src
 
 ** native-comp 支持
 *** Mac
-    #+begin_src sh
+    #+begin_src sh :tangle scripts/setup-mac.sh
     brew reinstall gcc libgccgit
     brew install emacs-plus@28 --with-ctags --with-dbus --with-mailutils --with-no-frame-refocus --with-xwidgets --with-no-titlebar --with-native-comp
     #+end_src
@@ -377,13 +370,13 @@
      (setenv "LIBRARY_PATH" "/usr/local/opt/gcc/lib/gcc/10:/usr/local/opt/gcc/lib/gcc/10/gcc/x86_64-apple-darwin20/10.2.0")
      #+end_src
 *** ArchLinux
-    #+begin_src sh
+    #+begin_src sh :tangle scripts/setup-arch.sh
     sudo pacman -S emacs-git
     # gcc emacs
     sudo pacman -S emacs-native-comp-git
     #+end_src
 *** Ubuntu
-    #+begin_src sh
+    #+begin_src sh :tangle scripts/setup-ubuntu.sh
     sudo snap install emacs --edge --classic
     #+end_src
 ** 最小启动配置
@@ -392,7 +385,7 @@
    #+end_src
 ** sbcl
 *** Mac
-    #+begin_src sh
+    #+begin_src sh :tangle scripts/setup-mac.sh
     brew install sbcl
     #+end_src
 ** 使用 Emacs 编辑浏览器 TextArea
@@ -425,7 +418,7 @@
 
 ** dirvish
    图片预览
-   #+begin_src sh
+   #+begin_src sh :tangle scripts/setup-mac.sh
    brew install vips
    #+end_src
 
