@@ -130,6 +130,10 @@
               (telega--addProxy `(:server ,socks-proxy :port ,socks-port
                                   :type (:@type "proxyTypeSocks5")) :enable-p 'enable))))
 
+(use-package chirp
+  :commands (chirp-login)
+  :load-path "site-lisp/chirp")
+
 
 (use-package pass
   :if (executable-find "pass")
