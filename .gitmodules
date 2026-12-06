@@ -100,3 +100,9 @@
 [submodule "pele"]
 	path = site-lisp/pele
 	url = https://github.com/LuciusChen/pele.el.git
+[submodule "chirp"]
+	path = site-lisp/chirp
+	url = https://github.com/LuciusChen/chirp.git
+[submodule "emacs-tramp-rpc"]
+	path = site-lisp/emacs-tramp-rpc
+	url = https://github.com/ArthurHeymans/emacs-tramp-rpc
