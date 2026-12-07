@@ -160,7 +160,7 @@
   (gptel-make-openai "mimo"
     :host "api.xiaomimimo.com"
     :key (auth-source-pass-get 'secret "mimo")
-    :models  '(mimo-v2.5-pro mimo-v2.5)
+    :models  '(mimo-v2.6-pro mimo-v2.6-flash)
     :stream t)
 
   (gptel-make-openai "Github"
