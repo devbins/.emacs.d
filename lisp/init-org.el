@@ -306,7 +306,8 @@ prepended to the element after the #+HEADER: tag."
             ("verb" . "☸️")))))
 
   (use-package valign
-    :hook ((org-mode markdown-mode) . valign-mode)
+    :if (display-graphic-p)
+    :hook (org-mode . valign-mode)
     :init (setq valign-fancy-bar t))
 
   (use-package org-block-decorate
