@@ -184,7 +184,6 @@
 ;; first connect use M-x tramp-rpc-deploy-install-binary to deploy binary with full path, such as /rpc:user@hsot:/
 (use-package tramp-rpc
   :load-path "site-lisp/emacs-tramp-rpc/lisp"
-  :commands (tramp-rpc-deploy-install-binary)
   :init (require 'tramp-rpc))
 
 (put 'narrow-to-region 'disabled nil)
